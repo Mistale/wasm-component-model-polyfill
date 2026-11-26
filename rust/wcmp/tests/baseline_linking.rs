@@ -1326,6 +1326,84 @@ async fn it_navigates_instance_typed_exports() {
 }
 
 #[wcmp_macros::test]
+async fn it_navigates_to_an_export_at_a_compatible_version() {
+    // A host built against a newer patch of an interface reaches a
+    // component built against an older one, as on Wasmtime: the
+    // component exports `test:guest/foo@0.2.0` and two versions of
+    // `test:guest/bar`, each function answering which one it is.
+    const COMPONENT: &[u8] = component!(
+        r#"
+        (component
+          (core module $m
+            (func (export "foo") (result i32) i32.const 200)
+            (func (export "bar-0") (result i32) i32.const 200)
+            (func (export "bar-3") (result i32) i32.const 203))
+          (core instance $i (instantiate $m))
+          (func $foo (result u32) (canon lift (core func $i "foo")))
+          (func $bar-0 (result u32) (canon lift (core func $i "bar-0")))
+          (func $bar-3 (result u32) (canon lift (core func $i "bar-3")))
+          (instance $foo (export "which" (func $foo)))
+          (instance $bar-0 (export "which" (func $bar-0)))
+          (instance $bar-3 (export "which" (func $bar-3)))
+          (export "test:guest/foo@0.2.0" (instance $foo))
+          (export "test:guest/bar@0.2.0" (instance $bar-0))
+          (export "test:guest/bar@0.2.3" (instance $bar-3)))
+        "#
+    );
+
+    let engine =
+        Engine::with_backend(crate::test_backend::backend()).expect("engine construction succeeds");
+    let component = Component::new(&engine, COMPONENT)
+        .await
+        .expect("component parses");
+    let linker: Linker<()> = Linker::new(&engine);
+    let mut store: Store<()> = Store::new(&engine, ()).expect("store construction succeeds");
+    let instance = linker
+        .instantiate(&mut store, &component)
+        .await
+        .expect("instantiation succeeds");
+
+    // Each name the lookup is asked for, with the version of the
+    // export that answers it, or `None` when none does.
+    let cases = [
+        ("test:guest/foo@0.2.0", Some(("0.2.0", 200))),
+        ("test:guest/foo@0.2.1", Some(("0.2.0", 200))),
+        ("test:guest/foo@0.3.0", None),
+        ("test:guest/foo@0.2.1-rc.1", None),
+        ("test:guest/foo", None),
+        // The exact version answers ahead of a newer compatible one.
+        ("test:guest/bar@0.2.0", Some(("0.2.0", 200))),
+        // Failing that, the highest compatible version does.
+        ("test:guest/bar@0.2.1", Some(("0.2.3", 203))),
+        ("test:guest/bar@0.2.9", Some(("0.2.3", 203))),
+        ("test:guest/baz@0.2.0", None),
+    ];
+    for (asked, answer) in cases {
+        let found = instance.exports().instance(asked);
+        let Some((version, which)) = answer else {
+            assert!(found.is_none(), "nothing answers `{asked}`");
+            continue;
+        };
+        let found = found.unwrap_or_else(|| panic!("an export answers `{asked}`"));
+        let ExternalName::Interface(declared) = found.name() else {
+            panic!("`{asked}` is answered by an interface name");
+        };
+        assert_eq!(
+            declared.package().version().map(ToString::to_string),
+            Some(version.to_owned()),
+            "the version answering `{asked}`"
+        );
+        let results = found
+            .func("which")
+            .expect("`which` is exported by the instance")
+            .call(&mut store, &[])
+            .await
+            .expect("call succeeds");
+        assert_eq!(results.as_ref(), &[Val::U32(which)], "`{asked}`");
+    }
+}
+
+#[wcmp_macros::test]
 async fn it_supports_a_typed_export_call_surface() {
     // The same `select-nth` shape as the navigator test, used here
     // to exercise the typed-call surface end-to-end and the link-

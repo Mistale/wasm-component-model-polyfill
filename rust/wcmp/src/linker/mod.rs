@@ -51,5 +51,5 @@ pub use host_results::HostResults;
 pub use linker::Linker;
 pub use linker_instance::LinkerInstance;
 pub use registration::InstanceRegistration;
-pub use resolve::{ImportBinding, Resolution};
+pub use resolve::{ImportBinding, Resolution, find_match};
 pub use resource_registration::{DestructorBody, ResourceRegistration};

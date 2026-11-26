@@ -7,6 +7,17 @@ follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- An export is found under a compatible version, as on Wasmtime.
+  `InstanceExports::instance` and `ExportInstance::instance` answer an
+  interface name with the export of that exact name, or else with the export of
+  the same interface at the highest version on the name's compatibility track,
+  the rule the linker applies to imports. So the exports `wcmp::bindgen!` looks
+  up for a host built against `a:b/c@0.2.1` are found in a component built
+  against `a:b/c@0.2.0`, which Wasmtime loads too. Before, only the exact name
+  was found, and such a component failed with a missing export.
+
 ## [0.1.3] - 2026-11-24
 
 ### Performance

@@ -74,18 +74,15 @@ impl<'a> ExportInstance<'a> {
 
     /// Look up an instance-typed export nested inside the addressed
     /// instance. The name is anything that implements
-    /// [`ExportLookup`], as for [`InstanceExports::instance`].
+    /// [`ExportLookup`], and a versioned interface name is answered
+    /// by a compatible version, as for [`InstanceExports::instance`].
     /// Returns `None` if no nested instance export carries the name.
     ///
     /// [`InstanceExports::instance`]: super::InstanceExports::instance
     pub fn instance(&self, name: impl ExportLookup) -> Option<ExportInstance<'a>> {
-        let mut path = self.path.to_vec();
-        path.push(name.external_name());
-        let path = path.into_boxed_slice();
-        if self.instance.has_instance_export(&path) {
-            Some(ExportInstance::new(self.instance, path))
-        } else {
-            None
-        }
+        let path = self
+            .instance
+            .instance_export(&self.path, &name.external_name())?;
+        Some(ExportInstance::new(self.instance, path))
     }
 }

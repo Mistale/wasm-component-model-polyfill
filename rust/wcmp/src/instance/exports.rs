@@ -82,17 +82,21 @@ impl<'a> InstanceExports<'a> {
     /// such as `"a"`, a string in WIT interface-name syntax such as
     /// `"test:guest/foo"`, or a parsed [`InterfaceIdentifier`].
     /// Returns `None` if no instance-typed export carries the name.
+    ///
+    /// An interface name with a version is answered as Wasmtime
+    /// answers it: by the export of that exact name, or else by the
+    /// export of the same interface at the highest version on the
+    /// name's compatibility track, the rule the linker applies to an
+    /// import. A host built against `test:guest/foo@0.2.1` reaches a
+    /// component that exports `test:guest/foo@0.2.0`, and
+    /// [`ExportInstance::name`] gives the name the component declared.
     /// The returned [`ExportInstance`] reaches the instance's nested
     /// function exports through [`ExportInstance::func`] and its
     /// nested instance exports through [`ExportInstance::instance`].
     ///
     /// [`InterfaceIdentifier`]: crate::InterfaceIdentifier
     pub fn instance(&self, name: impl ExportLookup) -> Option<ExportInstance<'a>> {
-        let path = vec![name.external_name()].into_boxed_slice();
-        if self.instance.has_instance_export(&path) {
-            Some(ExportInstance::new(self.instance, path))
-        } else {
-            None
-        }
+        let path = self.instance.instance_export(&[], &name.external_name())?;
+        Some(ExportInstance::new(self.instance, path))
     }
 }

@@ -307,9 +307,18 @@ pub trait InstanceInternal {
     /// export at `path`, or at the root when `path` is empty.
     fn module_export(&self, path: &[ExternalName], name: &str) -> Option<Module>;
 
-    /// Whether the instance publishes an instance-typed export at
-    /// `path`.
-    fn has_instance_export(&self, path: &[ExternalName]) -> bool;
+    /// The path of the instance-typed export that answers `name`
+    /// inside the instance-typed export at `parent`, or at the root
+    /// when `parent` is empty. A plain name answers only itself. An
+    /// interface name answers the export of that exact name, or else
+    /// the export of the same interface at the highest version
+    /// compatible with it, as an import's name answers a linker's
+    /// registrations.
+    fn instance_export(
+        &self,
+        parent: &[ExternalName],
+        name: &ExternalName,
+    ) -> Option<Box<[ExternalName]>>;
 
     /// The public handle for one of this instance's exports.
     fn func_for(&self, export: &Arc<ExportedFunction>) -> Func;

@@ -879,7 +879,14 @@ fn unresolved_or_incompatible(
     }
 }
 
-fn find_match<'a>(
+/// The candidate that answers `import` under the rules this module
+/// states: the one of the same interface at the exact version, or
+/// else the highest-versioned one on the version's compatibility
+/// track. The linker matches an import against the registered
+/// interfaces with it, and an instance's export navigator matches a
+/// looked-up name against the instance's exports, as Wasmtime's
+/// `NameMap::get` does both.
+pub fn find_match<'a>(
     import: &InterfaceIdentifier,
     candidates: impl Iterator<Item = &'a InterfaceIdentifier>,
 ) -> Option<&'a InterfaceIdentifier> {

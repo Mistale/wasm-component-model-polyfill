@@ -13,6 +13,7 @@ use crate::abi::signature::Signature;
 use crate::component::ExternalName;
 use crate::executor::ir::CanonOptions;
 use crate::internal::{FuncParts, InstanceExportsInternal, InstanceInternal, InstanceParts};
+use crate::linker::find_match;
 use crate::module::{Memory, Module};
 use crate::store::StoreId;
 
@@ -150,10 +151,30 @@ impl InstanceInternal for Instance {
             .map(|export| export.module.clone())
     }
 
-    fn has_instance_export(&self, path: &[ExternalName]) -> bool {
-        self.instance_exports
-            .iter()
-            .any(|export| export.as_ref() == path)
+    fn instance_export(
+        &self,
+        parent: &[ExternalName],
+        name: &ExternalName,
+    ) -> Option<Box<[ExternalName]>> {
+        let siblings = || {
+            self.instance_exports.iter().filter_map(|export| {
+                let (last, path) = export.split_last()?;
+                (path == parent).then_some(last)
+            })
+        };
+        let chosen = match name {
+            ExternalName::Plain(_) => siblings().find(|sibling| *sibling == name)?.clone(),
+            ExternalName::Interface(wanted) => {
+                let interfaces = siblings().filter_map(|sibling| match sibling {
+                    ExternalName::Interface(id) => Some(id),
+                    ExternalName::Plain(_) => None,
+                });
+                ExternalName::Interface(find_match(wanted, interfaces)?.clone())
+            }
+        };
+        let mut path = parent.to_vec();
+        path.push(chosen);
+        Some(path.into_boxed_slice())
     }
 
     fn func_for(&self, export: &Arc<ExportedFunction>) -> Func {
